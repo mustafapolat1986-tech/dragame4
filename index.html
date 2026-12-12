@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FurkkyEdits — Ortak Çizim, Oyun & Sohbet</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .brand-font {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col">
+
+  <!-- GİRİŞ EKRANI -->
+  <div id="lobby-modal" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="w-11 h-11 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-600/30 shrink-0">
+          <i data-lucide="sparkles" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="brand-font text-2xl font-bold text-white leading-tight">FurkkyEdits</h1>
+          <p class="text-xs font-semibold text-indigo-400">Kanalına abone ol</p>
+        </div>
+      </div>
+      <p class="text-xs text-slate-400 mb-5">Çizim, oyun ve sohbet odasına katılmak için bilgilerini gir.</p>
+
+      <form id="join-form" class="space-y-4" novalidate>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Adın / Kullanıcı Adı</label>
+          <input
+            id="username-input"
+            type="text"
+            maxlength="24"
+            placeholder="Örn: Furkan"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Oda Kodu</label>
+          <input
+            id="room-input"
+            type="text"
+            maxlength="20"
+            value="FURKKY-ODA"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white uppercase tracking-wider focus:outline-none focus:border-indigo-500"
+          />
+        </div>
+
+        <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3">
+          <label class="flex items-center justify-between gap-3 cursor-pointer select-none">
+            <span class="text-sm font-medium text-slate-100">Abone oldun mu?</span>
+            <input
+              id="subscribed-checkbox"
+              type="checkbox"
+              class="w-5 h-5 rounded accent-indigo-600 cursor-pointer"
+            />
+          </label>
+          <p id="sub-warning" class="hidden mt-2 text-xs font-semibold text-rose-400">
+            Yav niye?
+          </p>
+        </div>
+
+        <p id="form-error" class="hidden text-xs font-semibold text-amber-400">
+          Lütfen önce adını yaz.
+        </p>
+
+        <button
+          id="join-btn"
+          type="submit"
+          class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-semibold text-sm transition shadow-lg shadow-indigo-600/25"
+        >
+          Odaya Gir
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ÜST ARAÇ ÇUBUĞU -->
+  <header class="bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 z-20 shrink-0">
+    <div class="flex items-center gap-2 shrink-0">
+      <span class="brand-font font-bold text-sm text-white">FurkkyEdits</span>
+      <span id="room-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+        FURKKY-ODA
+      </span>
+      <span id="conn-status" class="w-2.5 h-2.5 rounded-full bg-amber-400" title="Bağlanıyor"></span>
+    </div>
+
+    <!-- MODLAR, RENKLER VE OYUN -->
+    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+      <div class="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700 shrink-0">
+        <button id="tool-pen" type="button" class="tool-btn px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-600 text-white flex items-center gap-1" title="Kalem">
+          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          <span>Kalem</span>
+        </button>
+        <button id="tool-eraser" type="button" class="tool-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1" title="Silgi">
+          <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+          <span>Silgi</span>
+        </button>
+        <button id="tool-game" type="button" class="tool-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1" title="Oyun Modu">
+          <i data-lucide="gamepad-2" class="w-3.5 h-3.5"></i>
+          <span>Oyun</span>
+        </button>
+      </div>
+
+      <div id="color-palette" class="flex items-center gap-1 bg-slate-800 px-2 py-1 rounded-lg border border-slate-700 shrink-0">
+        <button type="button" data-color="#ffffff" class="color-btn w-5 h-5 rounded-full bg-white ring-2 ring-indigo-400 shrink-0" title="Beyaz"></button>
+        <button type="button" data-color="#ef4444" class="color-btn w-5 h-5 rounded-full bg-red-500 shrink-0" title="Kırmızı"></button>
+        <button type="button" data-color="#f59e0b" class="color-btn w-5 h-5 rounded-full bg-amber-500 shrink-0" title="Sarı"></button>
+        <button type="button" data-color="#22c55e" class="color-btn w-5 h-5 rounded-full bg-green-500 shrink-0" title="Yeşil"></button>
+        <button type="button" data-color="#3b82f6" class="color-btn w-5 h-5 rounded-full bg-blue-500 shrink-0" title="Mavi"></button>
+        <button type="button" data-color="#a855f7" class="color-btn w-5 h-5 rounded-full bg-purple-500 shrink-0" title="Mor"></button>
+        <button type="button" data-color="#ec4899" class="color-btn w-5 h-5 rounded-full bg-pink-500 shrink-0" title="Pembe"></button>
+        <input id="custom-color" type="color" value="#38bdf8" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer shrink-0" title="Özel Renk" />
+      </div>
+
+      <input id="brush-size" type="range" min="2" max="28" value="5" class="w-16 accent-indigo-500 shrink-0" title="Kalınlık" />
+
+      <button id="clear-board" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 text-xs font-medium flex items-center gap-1 shrink-0" title="Tahtayı Temizle">
+        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        <span>Temizle</span>
+      </button>
+
+      <button id="toggle-chat" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium flex items-center gap-1 shrink-0">
+        <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+        <span>Sohbet</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ANA ALAN: ÇİZİM / OYUN TUVALİ + SOHBET -->
+  <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+    <div class="flex-1 relative bg-slate-950 overflow-hidden">
+      <div id="game-hud" class="hidden absolute top-3 left-3 z-10 bg-slate-900/90 border border-indigo-500/40 rounded-xl px-3 py-1.5 flex items-center gap-3 text-xs shadow-lg">
+        <span class="font-semibold text-indigo-300">Hedef Yakala</span>
+        <span class="text-slate-300">Puan: <strong id="game-score" class="text-emerald-400">0</strong></span>
+        <button id="exit-game-btn" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+          Çizime Dön
+        </button>
+      </div>
